@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HL-9 — Endpoint Health Studio</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 860px; padding: 0 1rem; }
+  textarea { width: 100%; min-height: 130px; font-family: ui-monospace, monospace; }
+  button { padding: .55rem 1.2rem; font-size: 1rem; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  td, th { border: 1px solid #8884; padding: .5rem; text-align: left; }
+  .up { color: #0a7d2c; font-weight: 600; } .down { color: #c0392b; font-weight: 600; }
+  small { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>HL-9 — Endpoint Health Studio</h1>
+<p>One target per line: <code>name | https://example.com | expect=200 keyword=ok budget=800</code></p>
+<textarea id="targets">Example | https://example.com | expect=200 budget=3000
+GitHub | https://github.com | expect=200</textarea>
+<p><button id="run">Check now</button> <span id="status"></span></p>
+<div id="out"></div>
+<script>
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('run').addEventListener('click', async () => {
+  const status = document.getElementById('status');
+  status.textContent = 'Checking…';
+  try {
+    const res = await fetch('/api/check', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targetsText: document.getElementById('targets').value }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    status.textContent = `${data.summary.up}/${data.summary.total} up (${data.summary.uptimePct}%)`;
+    document.getElementById('out').innerHTML =
+      '<table><thead><tr><th>Endpoint</th><th>Status</th><th>Latency</th><th>Result</th></tr></thead><tbody>' +
+      data.results.map((r) => `<tr><td>${esc(r.name)}<br><small>${esc(r.url)}</small></td><td>${r.status ?? '—'}</td><td>${r.latencyMs ?? '—'} ms</td><td class="${r.ok ? 'up' : 'down'}">${r.ok ? 'Up' : 'Down: ' + esc(r.reasons.join('; '))}</td></tr>`).join('') +
+      '</tbody></table>';
+  } catch (err) { status.textContent = 'Error: ' + err.message; }
+});
+</script>
+</body>
+</html>
