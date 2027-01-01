@@ -1,0 +1,11 @@
+{
+  "name": "hl-9",
+  "version": "1.0.0",
+  "description": "Endpoint health and latency monitor: CLI, watch mode, history reports, TLS expiry, local studio and MCP server. Zero dependencies.",
+  "license": "MIT",
+  "bin": { "hl9": "src/cli.js" },
+  "main": "src/core.js",
+  "scripts": { "test": "node --test", "start": "node src/cli.js serve" },
+  "engines": { "node": ">=18" },
+  "keywords": ["uptime", "health-check", "monitoring", "latency", "endpoint", "mcp"]
+}
