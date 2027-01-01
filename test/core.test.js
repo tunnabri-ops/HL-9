@@ -124,3 +124,12 @@ test('studio API rejects empty target lists', async () => {
 test('tlsExpiry rejects unreachable hosts instead of hanging', async () => {
   await assert.rejects(() => core.tlsExpiry('127.0.0.1', 1, 2000));
 });
+test('parseTargets rejects bad options with the line number', () => {
+  assert.throws(() => core.parseTargets('https://a.test | expect=ok'), /line 1: expect/);
+  assert.throws(() => core.parseTargets('# c\nhttps://a.test | budget=-5'), /line 2: budget/);
+  assert.throws(() => core.parseTargets('https://a.test | bogus=1'), /unknown option "bogus"/);
+  assert.throws(() => core.parseTargets('https://a.test | method=FETCH'), /unsupported method/);
+});
+test('parseHistory names the broken line', () => {
+  assert.throws(() => core.parseHistory('{"ok":true}\nnot json\n'), /history line 2/);
+});

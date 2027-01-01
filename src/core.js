@@ -13,7 +13,9 @@ function normalizeUrl(raw) {
 // Targets file: one URL per line, '#' comments, optional "name | url | expect=200 keyword=ok budget=800"
 function parseTargets(text) {
   const out = [];
+  let lineNo = 0;
   for (const line of String(text).split(/\r?\n/)) {
+    lineNo += 1;
     const t = line.trim();
     if (!t || t.startsWith('#')) continue;
     const parts = t.split('|').map((p) => p.trim());
@@ -24,11 +26,26 @@ function parseTargets(text) {
     const target = { name: name || null, url: normalizeUrl(urlPart) };
     for (const m of optsPart.matchAll(/(\w+)=([^\s]+)/g)) {
       const [, k, v] = m;
-      if (k === 'expect') target.expectStatus = v.split(',').map(Number);
-      else if (k === 'keyword') target.keyword = decodeURIComponent(v);
-      else if (k === 'budget') target.budgetMs = Number(v);
-      else if (k === 'method') target.method = v.toUpperCase();
-      else if (k === 'timeout') target.timeoutMs = Number(v);
+      const bad = (why) => { throw new Error(`targets line ${lineNo}: ${why}`); };
+      if (k === 'expect') {
+        target.expectStatus = v.split(',').map(Number);
+        if (target.expectStatus.some((c) => !Number.isInteger(c) || c < 100 || c > 599)) {
+          bad(`expect must be status codes like expect=200,204 (got "${v}")`);
+        }
+      } else if (k === 'keyword') {
+        try { target.keyword = decodeURIComponent(v); } catch { bad(`keyword is not valid percent-encoding: "${v}"`); }
+      } else if (k === 'budget' || k === 'timeout') {
+        const n = Number(v);
+        if (!Number.isFinite(n) || n <= 0) bad(`${k} must be a positive number of milliseconds (got "${v}")`);
+        if (k === 'budget') target.budgetMs = n; else target.timeoutMs = n;
+      } else if (k === 'method') {
+        target.method = v.toUpperCase();
+        if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(target.method)) {
+          bad(`unsupported method "${v}"`);
+        }
+      } else {
+        bad(`unknown option "${k}" (known: expect, keyword, budget, timeout, method)`);
+      }
     }
     if (!target.name) target.name = new URL(target.url).host;
     out.push(target);
@@ -123,7 +140,13 @@ function summarize(results) {
 // History: JSON Lines, one check result per line.
 function toHistoryLine(result) { return JSON.stringify(result); }
 function parseHistory(text) {
-  return String(text).split(/\r?\n/).filter((l) => l.trim()).map((l) => JSON.parse(l));
+  const records = [];
+  String(text).split(/\r?\n/).forEach((l, i) => {
+    if (!l.trim()) return;
+    try { records.push(JSON.parse(l)); }
+    catch { throw new Error(`history line ${i + 1}: invalid JSON`); }
+  });
+  return records;
 }
 
 function historyReport(records, { sinceMs = null } = {}) {

@@ -61,6 +61,9 @@ https://status.example.com
 - `timeout` — per-target timeout in milliseconds (default 10000)
 - `method` — HTTP method (default `GET`)
 
+Unknown options and malformed values are rejected with the line number,
+so a typo in CI fails loudly instead of silently checking the wrong thing.
+
 JSON targets are also accepted: an array of URL strings or objects, or
 `{ "targets": [...] }` with the same fields (`url`, `name`, `expectStatus`,
 `keyword`, `budgetMs`, `timeoutMs`, `method`, `headers`).
@@ -102,7 +105,7 @@ Tools: `check_url`, `check_many`, `parse_targets`, `history_report`,
 ## Tests
 
 ```bash
-npm test   # 20 tests, node:test, no network beyond localhost
+npm test   # 22 tests, node:test, no network beyond localhost
 ```
 
 ## License
