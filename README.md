@@ -60,6 +60,8 @@ https://status.example.com
 - `budget` — maximum acceptable latency in milliseconds
 - `timeout` — per-target timeout in milliseconds (default 10000)
 - `method` — HTTP method (default `GET`)
+- `retries` — re-check a failing endpoint up to N more times (0–5, default 0),
+  so one transient blip does not fail CI; the result records `attempts`
 
 Unknown options and malformed values are rejected with the line number,
 so a typo in CI fails loudly instead of silently checking the wrong thing.
@@ -105,7 +107,7 @@ Tools: `check_url`, `check_many`, `parse_targets`, `history_report`,
 ## Tests
 
 ```bash
-npm test   # 22 tests, node:test, no network beyond localhost
+npm test   # 24 tests, node:test, no network beyond localhost
 ```
 
 ## License

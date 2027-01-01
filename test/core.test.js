@@ -133,3 +133,21 @@ test('parseTargets rejects bad options with the line number', () => {
 test('parseHistory names the broken line', () => {
   assert.throws(() => core.parseHistory('{"ok":true}\nnot json\n'), /history line 2/);
 });
+test('checkOne retries a failing endpoint and reports attempts', async () => {
+  let calls = 0;
+  const flaky = async () => {
+    calls += 1;
+    const status = calls < 3 ? 500 : 200;
+    return { status, url: 'https://a.test/', text: async () => 'ok', body: null };
+  };
+  const r = await core.checkOne({ url: 'https://a.test/', retries: 2, retryDelayMs: 0 }, flaky);
+  assert.equal(r.ok, true); assert.equal(r.attempts, 3); assert.equal(calls, 3);
+});
+test('checkOne does not retry a passing endpoint', async () => {
+  let calls = 0;
+  const ok = async () => { calls += 1; return { status: 200, url: 'https://a.test/', text: async () => '', body: null }; };
+  const r = await core.checkOne({ url: 'https://a.test/', retries: 3, retryDelayMs: 0 }, ok);
+  assert.equal(r.attempts, 1); assert.equal(calls, 1);
+  assert.equal(core.parseTargets('https://a.test | retries=2')[0].retries, 2);
+  assert.throws(() => core.parseTargets('https://a.test | retries=9'), /retries/);
+});

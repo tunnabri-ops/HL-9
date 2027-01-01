@@ -38,13 +38,17 @@ function parseTargets(text) {
         const n = Number(v);
         if (!Number.isFinite(n) || n <= 0) bad(`${k} must be a positive number of milliseconds (got "${v}")`);
         if (k === 'budget') target.budgetMs = n; else target.timeoutMs = n;
+      } else if (k === 'retries') {
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 5) bad(`retries must be an integer from 0 to 5 (got "${v}")`);
+        target.retries = n;
       } else if (k === 'method') {
         target.method = v.toUpperCase();
         if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(target.method)) {
           bad(`unsupported method "${v}"`);
         }
       } else {
-        bad(`unknown option "${k}" (known: expect, keyword, budget, timeout, method)`);
+        bad(`unknown option "${k}" (known: expect, keyword, budget, timeout, method, retries)`);
       }
     }
     if (!target.name) target.name = new URL(target.url).host;
@@ -69,7 +73,7 @@ function parseAnyTargets(text) {
     ? parseTargetsJson(text) : parseTargets(text);
 }
 
-async function checkOne(target, fetchImpl = fetch) {
+async function checkOnce(target, fetchImpl = fetch) {
   const url = normalizeUrl(target.url);
   const timeoutMs = target.timeoutMs || 10000;
   const started = Date.now();
@@ -101,6 +105,23 @@ async function checkOne(target, fetchImpl = fetch) {
     result.error = err && err.name === 'TimeoutError' ? `timeout after ${timeoutMs}ms` : String(err && err.message || err);
     result.reasons.push(result.error);
   }
+  return result;
+}
+
+// A single blip should not page anyone: with retries set, a failed check is
+// repeated (default 500ms apart) and only the final result is reported,
+// with `attempts` recording how many tries it took.
+async function checkOne(target, fetchImpl = fetch) {
+  const retries = Math.max(0, Math.min(5, Math.floor(target.retries || 0)));
+  let result = await checkOnce(target, fetchImpl);
+  let attempts = 1;
+  while (!result.ok && attempts <= retries) {
+    const delay = target.retryDelayMs == null ? 500 : Math.max(0, target.retryDelayMs);
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    result = await checkOnce(target, fetchImpl);
+    attempts += 1;
+  }
+  result.attempts = attempts;
   return result;
 }
 
