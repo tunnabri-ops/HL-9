@@ -1,0 +1,3 @@
+# name | url | options: expect=200,204 keyword=ok budget=800 timeout=5000
+Example | https://example.com | expect=200 budget=3000
+GitHub | https://github.com | expect=200
